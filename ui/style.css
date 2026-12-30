@@ -814,10 +814,14 @@ body[data-theme="ink"] {
 .moods {
   display: flex;
   gap: 8px;
-  margin: 14px 2px 0;
+  /* Bleed to the screen edges but keep the chips on the page gutter, so the
+     active chip's glow is never clipped by the scroll container. */
+  margin: 18px -14px 0;
+  padding: 6px 18px 8px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 2px;
+  scroll-padding-inline: 16px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .moods::-webkit-scrollbar {
@@ -2017,3 +2021,503 @@ summary:focus-visible {
 }
 
 
+
+/* ============================================================
+   meoWWave skin — Liquid Glass + Material 3 Expressive
+   Applied on top of the base theme: it overrides surfaces,
+   controls, the player sheet and adds the vinyl deck, lyrics,
+   the liquid seekbar and the cover-driven palette.
+   ============================================================ */
+
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #ff7ad9; }
+@property --accent-2 { syntax: "<color>"; inherits: true; initial-value: #b78cff; }
+@property --accent-3 { syntax: "<color>"; inherits: true; initial-value: #7df5ff; }
+
+body {
+  background:
+    radial-gradient(120% 90% at 12% -10%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 58%),
+    radial-gradient(110% 80% at 96% 4%, color-mix(in srgb, var(--accent-2) 24%, transparent), transparent 60%),
+    radial-gradient(90% 70% at 50% 110%, color-mix(in srgb, var(--accent-3) 16%, transparent), transparent 65%),
+    linear-gradient(180deg, #0a0512 0%, #120a20 48%, #07030d 100%);
+  background-attachment: fixed;
+  transition: --accent 0.9s ease, --accent-2 0.9s ease, --accent-3 0.9s ease;
+}
+
+/* On very old WebViews that ignore @property the palette still changes,
+   just without the cross-fade. */
+@supports not (background: color-mix(in srgb, red 30%, transparent)) {
+  body {
+    background:
+      radial-gradient(120% 90% at 12% -10%, rgba(255, 122, 217, 0.22), transparent 58%),
+      radial-gradient(110% 80% at 96% 4%, rgba(183, 140, 255, 0.18), transparent 60%),
+      linear-gradient(180deg, #0a0512 0%, #120a20 48%, #07030d 100%);
+  }
+}
+
+/* ---- Liquid glass surfaces ---- */
+
+.glass,
+.glass-soft,
+.panel,
+.hero-card,
+.auth-card,
+.player-sheet .player-queue,
+.mood-chip,
+.mini-player {
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+}
+
+.glass,
+.panel,
+.hero-card {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.05) 42%, rgba(255, 255, 255, 0.08)),
+    rgba(14, 8, 24, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.17);
+  box-shadow:
+    0 26px 60px rgba(3, 1, 9, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -18px 40px rgba(255, 255, 255, 0.03);
+  border-radius: 30px;
+}
+
+.glass-soft {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.035));
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 14px 32px rgba(3, 1, 9, 0.4);
+}
+
+/* ---- MD3E pills and springs ---- */
+
+.btn,
+.round-btn,
+.mood-chip,
+.nav-btn,
+.wave-chip,
+.quality-chip {
+  border-radius: 999px;
+  transition:
+    transform 0.34s cubic-bezier(0.2, 1.35, 0.35, 1),
+    background 0.3s ease,
+    border-color 0.3s ease,
+    box-shadow 0.3s ease,
+    color 0.3s ease;
+}
+
+.btn:active,
+.round-btn:active,
+.mood-chip:active,
+.nav-btn:active,
+.wave-chip:active {
+  transform: scale(0.94);
+}
+
+.btn-primary,
+.hero-btn,
+.round-btn.hero-btn {
+  background: linear-gradient(140deg, var(--accent), var(--accent-2));
+  color: #140a1c;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow:
+    0 12px 30px color-mix(in srgb, var(--accent) 45%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.btn-primary:hover,
+.hero-btn:hover {
+  box-shadow:
+    0 16px 40px color-mix(in srgb, var(--accent) 60%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.round-btn {
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* ---- Player sheet ---- */
+
+.player-overlay {
+  background:
+    radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 62%),
+    rgba(7, 3, 13, 0.86);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  backdrop-filter: blur(28px) saturate(150%);
+}
+
+.player-sheet {
+  border-radius: 34px 34px 0 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 30%),
+    rgba(11, 6, 19, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 0;
+  box-shadow:
+    0 -30px 80px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  /* The spinning disc is a rotated square, so its transform box is wider
+     than the deck: never let that turn into a horizontal scroll. */
+  overflow-x: hidden;
+}
+
+.player-art-wrap {
+  background: none;
+  box-shadow: none;
+}
+
+/* ---- Vinyl deck ---- */
+
+.vinyl-deck {
+  position: relative;
+  width: min(76vw, 320px);
+  aspect-ratio: 1 / 1;
+  margin: 6px auto 22px;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 34px 46px rgba(0, 0, 0, 0.62));
+}
+
+.vinyl {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3.5px),
+    conic-gradient(from 20deg, #141018, #2a2233 18%, #0d0a11 38%, #2b2335 62%, #100c15 82%, #141018);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    inset 0 0 60px rgba(0, 0, 0, 0.85);
+  animation: vinyl-spin 9s linear infinite;
+  animation-play-state: paused;
+  will-change: transform;
+}
+
+.vinyl.is-spinning { animation-play-state: running; }
+
+@keyframes vinyl-spin {
+  to { transform: rotate(360deg); }
+}
+
+.vinyl-label {
+  position: absolute;
+  inset: 31%;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(0, 0, 0, 0.4);
+  background: #140d1c;
+}
+
+.vinyl-label img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.vinyl-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(from 210deg, transparent 0 34%, rgba(255, 255, 255, 0.16) 42%, transparent 50%, transparent 74%, rgba(255, 255, 255, 0.1) 84%, transparent 92%);
+  mix-blend-mode: screen;
+  opacity: 0.7;
+}
+
+.vinyl-hole {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: #08040d;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12);
+}
+
+.tonearm {
+  position: absolute;
+  right: -4px;
+  top: -2px;
+  width: 10px;
+  height: 42%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.14) 45%, rgba(255, 255, 255, 0.34));
+  transform-origin: 50% 0;
+  transform: rotate(26deg);
+  opacity: 0.85;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55);
+}
+
+/* Pivot base: without it the arm reads as a stick floating in mid-air. */
+.tonearm::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -11px;
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, #fff 0, #e2cff3 26%, #8c76a8 62%, #3a2a4d 100%);
+  box-shadow:
+    0 8px 18px rgba(0, 0, 0, 0.6),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.45);
+  transform: rotate(-26deg);
+}
+
+.tonearm::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  width: 20px;
+  height: 22px;
+  margin-left: -10px;
+  border-radius: 8px 8px 10px 10px;
+  background: linear-gradient(180deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* ---- Lyrics ---- */
+
+.lyrics {
+  position: relative;
+  margin: 16px 2px 4px;
+  padding: 16px 18px;
+  border-radius: 26px;
+  flex: 0 0 auto;
+  height: 168px;
+  max-height: 168px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 82%, transparent 100%);
+}
+
+.lyrics-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--ink);
+  transition: transform 0.5s cubic-bezier(0.2, 1.2, 0.3, 1);
+}
+
+.lyrics-line {
+  margin: 0;
+  opacity: 0.42;
+  transform: translateY(0) scale(0.98);
+  transform-origin: left center;
+  transition:
+    opacity 0.45s ease,
+    transform 0.55s cubic-bezier(0.2, 1.35, 0.35, 1),
+    color 0.45s ease,
+    text-shadow 0.45s ease;
+}
+
+.lyrics-line.is-active {
+  opacity: 1;
+  color: var(--accent);
+  transform: translateY(-3px) scale(1.02);
+  text-shadow: 0 0 22px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.lyrics-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+  padding: 6px 0;
+}
+
+/* ---- Liquid seekbar ---- */
+
+.seek-row #seek {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 999px;
+  background:
+    linear-gradient(90deg,
+      var(--accent) 0,
+      var(--accent-2) var(--seek-progress, 0%),
+      rgba(255, 255, 255, 0.16) var(--seek-progress, 0%),
+      rgba(255, 255, 255, 0.16) 100%);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent);
+  outline: none;
+}
+
+.seek-row #seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid color-mix(in srgb, var(--accent) 65%, #fff);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--accent) 26%, transparent),
+    0 0 22px color-mix(in srgb, var(--accent) 85%, transparent);
+  transition: transform 0.3s cubic-bezier(0.2, 1.4, 0.3, 1);
+}
+
+.seek-row #seek:active::-webkit-slider-thumb {
+  transform: scale(1.18);
+}
+
+.mini-progress {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* ---- Navigation dock ---- */
+
+.tabbar,
+.bottom-nav {
+  background: linear-gradient(180deg, rgba(20, 12, 32, 0.86), rgba(9, 5, 16, 0.94));
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+
+.nav-btn.active {
+  color: var(--accent);
+  text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.nav-btn.active .icon {
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 70%, transparent));
+}
+
+/* ---- Hero and typography ---- */
+
+.hero-card h1,
+.hero-title {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.hero-copy h2 span {
+  background: linear-gradient(92deg, color-mix(in srgb, var(--accent) 70%, #fff) 0%, var(--accent) 46%, var(--accent-2) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 22px color-mix(in srgb, var(--accent) 45%, transparent));
+}
+
+/* Breathing room between the hero card and the mood chips. */
+.moods {
+  margin-top: 18px;
+}
+
+.player-meta {
+  margin-top: 6px;
+}
+
+.hero-card .hero-greeting {
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 11px;
+  color: color-mix(in srgb, var(--accent) 80%, #fff);
+}
+
+.mascot-stage.is-3d {
+  border-radius: 30px;
+  background:
+    radial-gradient(120% 80% at 50% 100%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 62%),
+    radial-gradient(90% 70% at 30% 0%, color-mix(in srgb, var(--accent-3) 18%, transparent), transparent 60%),
+    linear-gradient(180deg, rgba(28, 20, 44, 0.72), rgba(10, 6, 18, 0.9));
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 22px 44px rgba(0, 0, 0, 0.5);
+}
+
+/* ---- Small screens: keep the sheet breathable ---- */
+
+@media (max-height: 760px) {
+  .vinyl-deck { width: min(62vw, 250px); }
+  .lyrics { height: 120px; max-height: 120px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vinyl { animation: none; }
+  .btn, .round-btn, .mood-chip, .nav-btn, .wave-chip { transition: none; }
+}
+
+/* ---- Vinyl label overrides ---- */
+
+.vinyl-label .player-art {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+  object-fit: cover;
+  display: block;
+}
+
+.vinyl-deck #visualizer {
+  position: absolute;
+  left: 33%;
+  right: 33%;
+  bottom: -22px;
+  height: 30px;
+  margin: 0;
+  opacity: 0.55;
+}
+
+/* Empty lyrics stay out of the way until the text is available. */
+.lyrics.is-empty {
+  display: none;
+}
+
+/* Search field: the focus ring belongs to the glass pill, not the bare input. */
+.search-box input:focus,
+.search-box input:focus-visible {
+  outline: none;
+}
+
+.search-box {
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.search-box:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 55%, rgba(255, 255, 255, 0.18));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent),
+    0 12px 34px rgba(0, 0, 0, 0.4);
+}
+
+.search-box:focus-within .icon {
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 70%, transparent));
+}
+
+/* Native search clear button, redrawn to match the glass pill. */
+.search-box input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background:
+    rgba(255, 255, 255, 0.16)
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M7 7l10 10M17 7L7 17' stroke='white' stroke-width='2.2' stroke-linecap='round'/></svg>")
+    center / 11px 11px no-repeat;
+  opacity: 0.8;
+  cursor: pointer;
+}
+
+.search-box input::-webkit-search-cancel-button:hover {
+  opacity: 1;
+}

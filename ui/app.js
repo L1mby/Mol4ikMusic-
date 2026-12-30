@@ -175,6 +175,118 @@
   const audio = $("audio");
 
   // ------------------------------------------------------------
+  // Adaptive palette from the current cover (Liquid Glass accent)
+  // ------------------------------------------------------------
+
+  const paletteCache = new Map();
+
+  function hsl(h, s, l) {
+    return `hsl(${Math.round((h + 360) % 360)} ${Math.round(s)}% ${Math.round(l)}%)`;
+  }
+
+  function fallbackPalette(seed) {
+    let hash = 0;
+    const text = String(seed || "mol4ik");
+    for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
+    const hue = hash % 360;
+    return [hsl(hue, 74, 62), hsl(hue + 42, 68, 54), hsl(hue - 46, 70, 60)];
+  }
+
+  function paletteFromPixels(data) {
+    const buckets = new Map();
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 200) continue;
+      const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      const lightness = (max + min) / 2;
+      if (lightness < 0.08 || lightness > 0.94) continue;
+      const chroma = max - min;
+      const sat = chroma === 0 ? 0 : chroma / (1 - Math.abs(2 * lightness - 1));
+      let hue = 0;
+      if (chroma !== 0) {
+        if (max === r) hue = ((g - b) / chroma) % 6;
+        else if (max === g) hue = (b - r) / chroma + 2;
+        else hue = (r - g) / chroma + 4;
+        hue *= 60;
+      }
+      const weight = 0.25 + sat * 0.75;
+      const key = `${Math.round(hue / 18) * 18}:${Math.round(sat * 3)}:${Math.round(lightness * 3)}`;
+      const entry = buckets.get(key) || { weight: 0, hue: 0, sat: 0, light: 0 };
+      entry.weight += weight;
+      entry.hue += hue * weight;
+      entry.sat += sat * weight;
+      entry.light += lightness * weight;
+      buckets.set(key, entry);
+    }
+    const sorted = [...buckets.values()].sort((a, b) => b.weight - a.weight).slice(0, 6);
+    if (!sorted.length) return null;
+    const first = sorted[0];
+    const hue = first.hue / first.weight;
+    const sat = (first.sat / first.weight) * 100;
+    const light = (first.light / first.weight) * 100;
+    const vivid = [hsl(hue, Math.max(58, sat), Math.min(68, Math.max(46, light)) ) ];
+    vivid.push(hsl(hue + 38, Math.max(52, sat * 0.9), Math.min(64, Math.max(44, light)) ));
+    // A cool secondary keeps the gradient from turning monochrome.
+    const cool = sorted.find((b) => Math.abs((b.hue / b.weight) - hue) > 70);
+    vivid.push(cool ? hsl(cool.hue / cool.weight, 62, 58) : hsl(hue - 60, 62, 56));
+    return vivid;
+  }
+
+  function loadCoverPalette(url) {
+    if (!url) return Promise.resolve(null);
+    if (paletteCache.has(url)) return Promise.resolve(paletteCache.get(url));
+    return new Promise((resolve) => {
+      const image = new Image();
+      image.crossOrigin = "anonymous";
+      image.decoding = "async";
+      image.onload = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 32;
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          context.drawImage(image, 0, 0, 32, 32);
+          const palette = paletteFromPixels(context.getImageData(0, 0, 32, 32).data);
+          paletteCache.set(url, palette);
+          resolve(palette);
+        } catch (_) {
+          paletteCache.set(url, null);
+          resolve(null);
+        }
+      };
+      image.onerror = () => resolve(null);
+      image.src = url;
+    });
+  }
+
+  let paletteSerial = 0;
+  function applyPalette(colors) {
+    const style = document.body.style;
+    if (!colors) {
+      style.removeProperty("--accent");
+      style.removeProperty("--accent-2");
+      style.removeProperty("--accent-3");
+      return;
+    }
+    style.setProperty("--accent", colors[0]);
+    style.setProperty("--accent-2", colors[1]);
+    style.setProperty("--accent-3", colors[2]);
+  }
+
+  function refreshPalette(track) {
+    const serial = ++paletteSerial;
+    if (!track) {
+      applyPalette(null);
+      return;
+    }
+    const seed = fallbackPalette(track.id || track.title);
+    applyPalette(seed);
+    loadCoverPalette(track.cover).then((colors) => {
+      if (serial !== paletteSerial) return;
+      if (colors) applyPalette(colors);
+    });
+  }
+
+  // ------------------------------------------------------------
   // Track normalization
   // ------------------------------------------------------------
 
@@ -684,6 +796,153 @@
     renderRecent();
   }
 
+  // ------------------------------------------------------------
+  // Synced lyrics
+  // The panel accepts lines from the native side (window.Mol4ikLyrics) and
+  // otherwise asks the free LRCLIB catalogue. A miss keeps the panel hidden
+  // instead of showing invented text. Expected shape: [{ text, time }].
+  // ------------------------------------------------------------
+
+  const lyricsCache = new Map();
+  let lyricsSerial = 0;
+  let activeLyric = null;
+  let lyricsCooldownUntil = 0;
+
+  function setLyrics(lines) {
+    const panel = $("lyrics");
+    const list = $("lyrics-scroll");
+    if (!panel || !list) return;
+    activeLyric = null;
+    list.textContent = "";
+    list.style.transform = "";
+    const usable = Array.isArray(lines) ? lines.filter((line) => line && line.text) : [];
+    panel.classList.toggle("is-empty", usable.length === 0);
+    for (const line of usable) {
+      const node = document.createElement("p");
+      node.className = "lyrics-line";
+      node.textContent = line.text;
+      if (line.time != null) node.dataset.time = String(line.time);
+      list.appendChild(node);
+    }
+    if (usable.length) highlightLyric(audio.currentTime || 0);
+  }
+
+  function highlightLyric(seconds) {
+    const lines = document.querySelectorAll(".lyrics-line");
+    let active = null;
+    for (const line of lines) {
+      const time = Number(line.dataset.time);
+      if (line.dataset.time && !Number.isNaN(time) && time <= seconds) active = line;
+    }
+    if (active === activeLyric) return;
+    activeLyric = active;
+    for (const line of lines) line.classList.toggle("is-active", line === active);
+    const list = $("lyrics-scroll");
+    const panel = $("lyrics");
+    if (!active || !list || !panel) return;
+    // Keep the sung line around the vertical middle of the glass panel.
+    const offset = active.offsetTop - panel.clientHeight * 0.42;
+    list.style.transform = `translateY(${-Math.max(0, offset)}px)`;
+  }
+
+  function parseLrc(text) {
+    const lines = [];
+    for (const raw of String(text).split(/\r?\n/)) {
+      const body = raw.replace(/\[[^\]]*\]/g, "").trim();
+      if (!body) continue;
+      const stamps = raw.matchAll(/\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g);
+      for (const stamp of stamps) {
+        const fraction = stamp[3] ? Number(`0.${stamp[3].padEnd(3, "0").slice(0, 3)}`) : 0;
+        lines.push({ time: Number(stamp[1]) * 60 + Number(stamp[2]) + fraction, text: body });
+      }
+    }
+    return lines.sort((a, b) => a.time - b.time);
+  }
+
+  function lyricsQuery(track) {
+    const title = displayTitle(track)
+      .replace(/[([].*?[)\]]/g, " ")
+      .replace(/\s*[-–—]\s*(remaster(ed)?|remix|edit|version|live|acoustic|instrumental|prod\..*)$/i, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    const artist = String(track.artist || "").replace(/\s*[×x&\/]\s*/g, " ").trim();
+    return { title, artist, both: `${artist} ${title}`.trim() };
+  }
+
+  function pickLyrics(list, track) {
+    if (!Array.isArray(list) || !list.length) return [];
+    const wanted = Number(track.durationMs || 0) / 1000;
+    const ranked = list
+      .filter((item) => item && !item.instrumental && (item.syncedLyrics || item.plainLyrics))
+      .map((item) => {
+        const synced = item.syncedLyrics ? parseLrc(item.syncedLyrics) : [];
+        const plain = !synced.length && item.plainLyrics
+          ? item.plainLyrics.split(/\r?\n/).map((text) => text.trim()).filter(Boolean).map((text) => ({ time: null, text }))
+          : [];
+        const lines = synced.length ? synced : plain;
+        const drift = wanted && item.duration ? Math.abs(item.duration - wanted) : 99;
+        return { lines, drift, sync: synced.length ? 1 : 0 };
+      })
+      .filter((item) => item.lines.length >= 2)
+      .sort((a, b) => b.sync - a.sync || (a.sync ? a.drift - b.drift : 0));
+    return ranked.length ? ranked[0].lines : [];
+  }
+
+  async function searchLyrics(query) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(query)}`, {
+        signal: controller.signal,
+        headers: { Accept: "application/json" },
+      });
+      // The free catalogue rate-limits bursts: back off for a minute instead of
+      // hammering it with every track the user skips through.
+      if (response.status === 429) {
+        lyricsCooldownUntil = Date.now() + 60000;
+        return [];
+      }
+      if (!response.ok) return [];
+      return await response.json();
+    } catch (_) {
+      return [];
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function requestLyrics(track) {
+    const serial = ++lyricsSerial;
+    setLyrics([]);
+    if (!track) return;
+    const query = lyricsQuery(track);
+    if (!query.both) return;
+    if (Date.now() < lyricsCooldownUntil) return;
+    if (lyricsCache.has(query.both)) {
+      const cached = lyricsCache.get(query.both);
+      if (serial === lyricsSerial && cached.length) setLyrics(cached);
+      return;
+    }
+    let hits = await searchLyrics(query.both);
+    let lines = pickLyrics(hits, track);
+    // Romaji vs. native titles rarely match on the first try: retry with the
+    // bare title before giving up.
+    if (!lines.length && query.title && query.title !== query.both) {
+      hits = await searchLyrics(query.title);
+      lines = pickLyrics(hits, track);
+    }
+    // Only hits are cached: a failed lookup should be retried next time.
+    if (lines.length) lyricsCache.set(query.both, lines);
+    if (serial === lyricsSerial && lines.length) setLyrics(lines);
+  }
+
+  window.Mol4ikLyrics = {
+    set: setLyrics,
+    clear: () => setLyrics([]),
+    highlight: highlightLyric,
+    load: requestLyrics,
+  };
+
   function updateNowPlaying() {
     const track = state.current;
     const miniTitle = $("mini-title");
@@ -695,6 +954,8 @@
       $("player-title").textContent = displayTitle(track);
       $("player-artist").textContent = track.artist;
       $("player-cover").src = track.cover || DEFAULT_COVER;
+      refreshPalette(track);
+      requestLyrics(track);
       $("mini-player").classList.remove("hidden");
       document.title = `${displayTitle(track)} — Mol4ikMusic`;
       setMediaSession(track);
@@ -705,6 +966,9 @@
       $("player-title").textContent = "Ничего не играет";
       $("player-artist").textContent = "Выбери трек";
       document.title = "Mol4ikMusic";
+      refreshPalette(null);
+      lyricsSerial++;
+      setLyrics([]);
     }
     document.querySelectorAll(".track").forEach((row) => {
       row.classList.toggle("is-current", !!track && row.dataset.trackId === track.id);
@@ -720,6 +984,8 @@
     playIcon($("player-toggle"), state.playing);
     const visualizer = $("visualizer");
     visualizer.classList.toggle("is-playing", state.playing);
+    const vinyl = $("vinyl");
+    if (vinyl) vinyl.classList.toggle("is-spinning", state.playing);
     const wavePlay = $("wave-play");
     if (wavePlay) wavePlay.querySelector("span").textContent = state.waveMode && state.playing ? "Пауза" : "Включить";
     renderHome();
@@ -782,6 +1048,8 @@
     const percent = duration ? (current / duration) * 100 : 0;
     $("mini-progress").style.width = `${percent}%`;
     $("seek").value = duration ? Math.round((current / duration) * 1000) : 0;
+    $("seek").style.setProperty("--seek-progress", `${percent}%`);
+    highlightLyric(current);
     $("time-current").textContent = formatTime(current * 1000);
     $("time-total").textContent = formatTime(duration * 1000);
   }

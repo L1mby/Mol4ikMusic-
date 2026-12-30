@@ -51,6 +51,22 @@ import { createMascot } from "./mascot-model.js";
   stage.appendChild(canvas);
   stage.classList.add("is-3d");
 
+  // A lost GPU context (low memory, weak WebView) would leave an empty box:
+  // drop the canvas and show the poster instead of a blank stage.
+  let lost = false;
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    if (lost) return;
+    lost = true;
+    stage.classList.remove("is-3d");
+    canvas.remove();
+    const poster = document.createElement("img");
+    poster.src = "mascot.jpg";
+    poster.alt = "Тёмноволосая аниме-девушка — талисман Mol4ikMusic";
+    poster.draggable = false;
+    stage.appendChild(poster);
+  }, false);
+
   // ------------------------------------------------------------
   // Scene
   // ------------------------------------------------------------
@@ -133,6 +149,7 @@ import { createMascot } from "./mascot-model.js";
   let elapsed = 0;
 
   function frame() {
+    if (lost) return;
     const dt = Math.min(clock.getDelta(), 0.05);
     if (!document.hidden) {
       elapsed += dt;
