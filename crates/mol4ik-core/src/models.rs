@@ -228,3 +228,63 @@ pub enum DevicePoll {
         error_description: String,
     },
 }
+
+/// One radio station ("wave") from the Yandex rotor API.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Wave {
+    /// Station id as used in rotor URLs, for example `user:onyourwave`.
+    pub id: String,
+    /// Human readable name, for example "Моя волна".
+    pub name: String,
+    /// Dashboard group the station belongs to (personal, genres, moods…).
+    #[serde(default)]
+    pub group: String,
+    /// Optional short description shown under the name.
+    #[serde(default)]
+    pub description: String,
+}
+
+/// A batch of recommended tracks plus the id needed for feedback calls.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WaveBatch {
+    /// Rotor batch id; pass it back when sending like/dislike/skip feedback.
+    #[serde(default)]
+    pub batch_id: String,
+    /// The recommended tracks in play order.
+    pub tracks: Vec<Track>,
+}
+
+/// Feedback the user can send about the currently playing wave track.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WaveFeedback {
+    Like,
+    Dislike,
+    Skip,
+    TrackFinished,
+    RadioStarted,
+}
+
+impl WaveFeedback {
+    /// Parses the value sent from the UI.
+    pub fn parse(raw: &str) -> Self {
+        match raw {
+            "dislike" => Self::Dislike,
+            "skip" => Self::Skip,
+            "track_finished" => Self::TrackFinished,
+            "radio_started" => Self::RadioStarted,
+            _ => Self::Like,
+        }
+    }
+
+    /// The `type` parameter expected by the rotor feedback endpoint.
+    pub fn as_api_str(self) -> &'static str {
+        match self {
+            Self::Like => "like",
+            Self::Dislike => "dislike",
+            Self::Skip => "skip",
+            Self::TrackFinished => "trackFinished",
+            Self::RadioStarted => "radioStarted",
+        }
+    }
+}

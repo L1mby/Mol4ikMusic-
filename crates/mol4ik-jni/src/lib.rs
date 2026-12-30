@@ -9,7 +9,7 @@
 use jni::objects::{JClass, JString};
 use jni::sys::jstring;
 use jni::JNIEnv;
-use mol4ik_core::{AudioQuality, DevicePoll, YandexMusicClient};
+use mol4ik_core::{AudioQuality, DevicePoll, WaveFeedback, YandexMusicClient};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -94,6 +94,21 @@ async fn handle(op: &str, args: &Value) -> mol4ik_core::Result<Value> {
         }
         "status" => Ok(serde_json::to_value(client.account_status().await?)?),
         "library" => Ok(serde_json::to_value(client.library().await?)?),
+        "waves" => Ok(serde_json::to_value(client.waves().await?)?),
+        "wave_tracks" => {
+            let station = arg_str(args, "station")?;
+            Ok(serde_json::to_value(client.wave_tracks(station).await?)?)
+        }
+        "wave_feedback" => {
+            let station = arg_str(args, "station")?;
+            let track_id = arg_str(args, "track_id")?;
+            let kind = arg_str(args, "kind")?;
+            let batch_id = args.get("batch_id").and_then(Value::as_str).unwrap_or("");
+            client
+                .wave_feedback(station, WaveFeedback::parse(kind), track_id, batch_id)
+                .await?;
+            Ok(serde_json::json!({ "ok": true }))
+        }
         "search" => {
             let query = arg_str(args, "query")?;
             let tracks = client.search(query).await?;

@@ -67,6 +67,26 @@ async fn run() -> mol4ik_core::Result<()> {
             }
             Ok(())
         }
+        "waves" => {
+            let client = client_with_token()?;
+            let waves = client.waves().await?;
+            for wave in waves {
+                println!("{:28} {}{}", wave.id, wave.name, group_suffix(&wave.group));
+            }
+            Ok(())
+        }
+        "wave" => {
+            let station = args
+                .get(1)
+                .ok_or_else(|| api("usage: mol4ik wave <stationId> [--limit N]"))?;
+            let client = client_with_token()?;
+            let batch = client.wave_tracks(station).await?;
+            for (index, track) in batch.tracks.iter().take(parse_limit(&args, 20)).enumerate() {
+                print_track(index + 1, track);
+            }
+            Ok(())
+        }
+
         "stream" => {
             let track_id = args
                 .get(1)
@@ -236,6 +256,9 @@ USAGE:
   mol4ik status                    show account status
   mol4ik library [--limit N]       list liked tracks
   mol4ik search <query> [--limit N]
+  mol4ik waves                     list available radio waves
+  mol4ik wave <stationId> [--limit N]
+                                   recommended tracks of one wave
   mol4ik stream <trackId> [nq|hq|lossless]
   mol4ik download <trackId> <dest> [nq|hq|lossless]
   mol4ik logout                    delete the saved token
@@ -246,4 +269,12 @@ The token is read from MOL4IK_TOKEN or ~/.config/mol4ik/token."
 
 fn api(message: impl Into<String>) -> mol4ik_core::Error {
     mol4ik_core::Error::Api(message.into())
+}
+
+fn group_suffix(group: &str) -> String {
+    if group.is_empty() {
+        String::new()
+    } else {
+        format!("  [{group}]")
+    }
 }

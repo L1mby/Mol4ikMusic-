@@ -10,5 +10,5 @@ pub use client::{YandexMusicClient, API_BASE};
 pub use error::{Error, Result};
 pub use models::{
     AccountStatus, Album, Artist, AudioQuality, DeviceCode, DevicePoll, DownloadOutcome, Library,
-    StreamInfo, Track,
+    StreamInfo, Track, Wave, WaveBatch, WaveFeedback,
 };

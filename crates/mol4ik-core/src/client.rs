@@ -3,7 +3,7 @@
 use crate::error::{Error, Result};
 use crate::models::{
     AccountStatus, AudioQuality, DeviceCode, DevicePoll, DownloadOutcome, Library, StreamInfo,
-    Track,
+    Track, Wave, WaveBatch, WaveFeedback,
 };
 use crate::sign::{self, is_allowed_cdn_url, is_audio_api_url};
 use futures_util::StreamExt;
@@ -509,6 +509,71 @@ impl YandexMusicClient {
     }
 
     // --------------------------------------------------------------
+    // Rotor waves (radio stations)
+    // --------------------------------------------------------------
+
+    /// Lists every wave available to the account: the personal station, then
+    /// genre, mood and activity stations grouped the same way the official
+    /// client shows them.
+    pub async fn waves(&self) -> Result<Vec<Wave>> {
+        let dashboard = self.get_json("/rotor/stations/dashboard").await?;
+        let mut waves = collect_waves(&dashboard);
+        if waves.is_empty() {
+            // Older accounts answer the dashboard call with an empty list; the
+            // legacy endpoint still returns every station in one flat array.
+            let flat = self.get_json("/rotor/stations/list").await?;
+            waves = collect_waves(&flat);
+        }
+        Ok(waves)
+    }
+
+    /// Fetches the next batch of recommendations for one station.
+    pub async fn wave_tracks(&self, station: &str) -> Result<WaveBatch> {
+        let path = format!("/rotor/station/{}/tracks", station_segment(station)?);
+        let value = self
+            .send(self.api(Method::GET, &path).query(&[("settings2", "true")]))
+            .await?;
+        let batch_id = value
+            .pointer("/result/batchId")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        let mut tracks = Vec::new();
+        if let Some(sequence) = value.pointer("/result/sequence").and_then(Value::as_array) {
+            for item in sequence {
+                let Some(track) = item.get("track").or_else(|| item.get("trackFull")) else {
+                    continue;
+                };
+                // A single malformed entry must not drop the whole batch.
+                if let Ok(track) = serde_json::from_value::<Track>(track.clone()) {
+                    tracks.push(track);
+                }
+            }
+        }
+        Ok(WaveBatch { batch_id, tracks })
+    }
+
+    /// Reports like/dislike/skip so the rotor adjusts the following batches.
+    pub async fn wave_feedback(
+        &self,
+        station: &str,
+        feedback: WaveFeedback,
+        track_id: &str,
+        batch_id: &str,
+    ) -> Result<()> {
+        let path = format!("/rotor/station/{}/feedback", station_segment(station)?);
+        let mut form: Vec<(&str, String)> = vec![
+            ("type", feedback.as_api_str().to_string()),
+            ("trackId", track_id.to_string()),
+        ];
+        if !batch_id.is_empty() {
+            form.push(("batchId", batch_id.to_string()));
+        }
+        self.send(self.api(Method::POST, &path).form(&form)).await?;
+        Ok(())
+    }
+
+    // --------------------------------------------------------------
     // Offline download
     // --------------------------------------------------------------
 
@@ -631,6 +696,74 @@ fn now_ts() -> u64 {
         .as_secs()
 }
 
+/// Validates a station id and keeps the colon that separates its kind from its
+/// name (`user:onyourwave`), which the API expects unescaped in the path.
+fn station_segment(station: &str) -> Result<String> {
+    let trimmed = station.trim();
+    let valid = !trimmed.is_empty()
+        && trimmed.len() <= 120
+        && trimmed
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, ':' | '_' | '-' | '.'));
+    if valid {
+        Ok(trimmed.to_string())
+    } else {
+        Err(Error::Api(format!("invalid station id: {station}")))
+    }
+}
+
+/// Flattens either rotor payload shape into a wave list: the dashboard groups
+/// stations under `stations`, while the legacy list returns them directly.
+fn collect_waves(value: &Value) -> Vec<Wave> {
+    let mut waves = Vec::new();
+    let Some(items) = value.pointer("/result/stations").and_then(Value::as_array) else {
+        return waves;
+    };
+    for item in items {
+        if let Some(nested) = item.get("stations").and_then(Value::as_array) {
+            let group = item.get("name").and_then(Value::as_str).unwrap_or_default();
+            for station in nested {
+                if let Some(wave) = wave_from_json(station, group) {
+                    waves.push(wave);
+                }
+            }
+        } else if let Some(wave) = wave_from_json(item, "") {
+            waves.push(wave);
+        }
+    }
+    waves
+}
+
+fn wave_from_json(station: &Value, group: &str) -> Option<Wave> {
+    let id = station
+        .get("id")
+        .and_then(Value::as_str)
+        .or_else(|| station.get("stationId").and_then(Value::as_str))?
+        .to_string();
+    if station_segment(&id).is_err() {
+        return None;
+    }
+    let name = station
+        .get("name")
+        .and_then(Value::as_str)
+        .filter(|name| !name.trim().is_empty())
+        .or_else(|| station.get("title").and_then(Value::as_str))
+        .unwrap_or("Волна")
+        .trim()
+        .to_string();
+    let description = station
+        .get("description")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    Some(Wave {
+        id,
+        name,
+        group: group.to_string(),
+        description,
+    })
+}
+
 fn snippet(text: &str) -> String {
     let trimmed = text.trim();
     if trimmed.len() > 200 {
@@ -654,4 +787,76 @@ fn xml_field(xml: &str, field: &str) -> Option<String> {
     let start = xml.find(&open)? + open.len();
     let end = xml[start..].find(&close)? + start;
     Some(xml[start..end].trim().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn parses_grouped_dashboard_stations() {
+        let payload = json!({
+            "result": {
+                "stations": [
+                    {
+                        "name": "Персональные",
+                        "stations": [
+                            { "id": "user:onyourwave", "name": "Моя волна" },
+                            { "id": "user:collection", "name": "Мне нравится" }
+                        ]
+                    },
+                    {
+                        "name": "Жанры",
+                        "stations": [{ "id": "genre:pop", "name": "Поп" }]
+                    }
+                ]
+            }
+        });
+        let waves = collect_waves(&payload);
+        assert_eq!(waves.len(), 3);
+        assert_eq!(waves[0].id, "user:onyourwave");
+        assert_eq!(waves[0].group, "Персональные");
+        assert_eq!(waves[2].group, "Жанры");
+    }
+
+    #[test]
+    fn parses_flat_legacy_station_list() {
+        let payload = json!({
+            "result": {
+                "stations": [
+                    { "id": "mood:happy", "name": "Хорошее настроение" },
+                    { "id": "bad id!", "name": "Сломана" },
+                    { "id": "activity:work", "description": "Для работы" }
+                ]
+            }
+        });
+        let waves = collect_waves(&payload);
+        assert_eq!(waves.len(), 2, "station with an invalid id is dropped");
+        assert_eq!(waves[1].id, "activity:work");
+        assert_eq!(waves[1].name, "Волна", "name falls back when missing");
+        assert_eq!(waves[1].description, "Для работы");
+    }
+
+    #[test]
+    fn station_segment_keeps_the_kind_prefix() {
+        assert_eq!(
+            station_segment("user:onyourwave").unwrap(),
+            "user:onyourwave"
+        );
+        assert!(station_segment("").is_err());
+        assert!(station_segment("user:onyourwave/../../admin").is_err());
+        assert!(station_segment("user:onyourwave?x=1").is_err());
+    }
+
+    #[test]
+    fn feedback_types_match_rotor_names() {
+        assert_eq!(WaveFeedback::parse("like").as_api_str(), "like");
+        assert_eq!(WaveFeedback::parse("dislike").as_api_str(), "dislike");
+        assert_eq!(WaveFeedback::parse("skip").as_api_str(), "skip");
+        assert_eq!(
+            WaveFeedback::parse("track_finished").as_api_str(),
+            "trackFinished"
+        );
+    }
 }
