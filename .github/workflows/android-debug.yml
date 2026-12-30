@@ -14,7 +14,7 @@ on:
       - "**/*.md"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: apk-${{ github.ref }}
@@ -113,3 +113,17 @@ jobs:
           path: dist/mol4ik-music-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      # Artifacts require a GitHub login to download; a prerelease does not, so
+      # the APK can be fetched and installed straight from the phone browser.
+      - name: Publish prerelease
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Mol4ikMusic build ${{ github.run_number }}
+          body: |
+            Автоматическая сборка из `${{ github.sha }}`.
+            APK подписан debug-ключом и подходит только для проверки на устройстве.
+          prerelease: true
+          files: dist/mol4ik-music-debug.apk
