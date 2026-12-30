@@ -1,0 +1,16 @@
+[package]
+name = "mol4ik-jni"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "JNI bridge exposing mol4ik-core to the Android shell"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+mol4ik-core = { path = "../mol4ik-core" }
+jni.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+

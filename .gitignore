@@ -1,0 +1,37 @@
+# Rust
+/target
+/verification
+
+# Rust libraries produced by scripts/build-android.sh (cargo-ndk output)
+/android/app/src/main/jniLibs
+*.so
+
+# Android and Gradle build output
+/android/app/build
+/android/app/release
+/android/app/debug
+/android/build
+/android/.gradle
+/android/.gradle/
+/android/.idea
+/android/local.properties
+/.gradle
+/build
+/dist
+*.iml
+
+# Packaged artifacts and signing material — never commit these
+*.apk
+*.aab
+*.jks
+*.keystore
+KEYSTORE-CREDENTIALS.local.txt
+
+# Local tooling
+node_modules/
+.env
+.env.*
+*.log
+*.orig
+*.rej
+.DS_Store

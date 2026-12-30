@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0416">
+  <title>Mol4ikMusic</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body data-theme="ink">
+  <!-- Decorative background -->
+  <canvas id="petals" aria-hidden="true"></canvas>
+  <div class="aurora aurora-1" aria-hidden="true"></div>
+  <div class="aurora aurora-2" aria-hidden="true"></div>
+  <div class="aurora aurora-3" aria-hidden="true"></div>
+
+  <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM16 5h2v14h-2z"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 5l-9 7 9 7zM6 5h2v14H6z"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21s-7-4.35-9.5-8.5C.8 9.3 2.3 5.6 5.8 5.1c2-.3 3.9.6 4.9 2.2 1-1.6 2.9-2.5 4.9-2.2 3.5.5 5 4.2 3.3 7.4C19 16.65 12 21 12 21z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="M10 3a7 7 0 105.2 11.7l4.1 4.1 1.4-1.4-4.1-4.1A7 7 0 0010 3zm0 2a5 5 0 110 10 5 5 0 010-10z"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><path d="M6 4h3v16H6zM11 4h3v16h-3zM16 4h3v16h-3z"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12a3 3 0 11-2-2.8V8.2L11 9.4V18a3 3 0 11-2-2.8z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.6 0l3-3a4 4 0 10-5.6-5.6l-1 1" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M14 10a4 4 0 00-5.6 0l-3 3a4 4 0 105.6 5.6l1-1" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <div id="app" class="app">
+    <header class="topbar glass">
+      <div class="brand">
+        <div class="brand-orb">
+          <svg class="icon"><use href="#i-note"></use></svg>
+        </div>
+        <div class="brand-text">
+          <h1>Mol4ik<span>Music</span></h1>
+          <p>твой аниме-плеер</p>
+        </div>
+      </div>
+      <button id="btn-auth" class="avatar-btn" type="button" aria-label="Профиль">
+        <span id="avatar-letter">?</span>
+      </button>
+    </header>
+
+    <main class="views">
+      <!-- HOME -->
+      <section id="view-home" class="view active">
+        <div class="hero glass tilt">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="pulse-dot"></span> сейчас играет настроение</p>
+            <h2>Привет, <span id="greeting-name">слушатель</span></h2>
+            <p class="hero-sub" id="hero-sub">Любимые треки, тёплый неон и немного сакуры.</p>
+            <div class="hero-actions">
+              <button id="btn-wave" class="btn btn-primary" type="button">
+                <svg class="icon"><use href="#i-play"></use></svg>
+                <span>Включить волну</span>
+              </button>
+              <button id="btn-shuffle" class="btn btn-ghost" type="button">
+                <svg class="icon"><use href="#i-note"></use></svg>
+                <span>Случайный трек</span>
+              </button>
+            </div>
+            <div class="hero-stats">
+              <div class="stat-pill glass-soft">
+                <strong id="stat-liked">0</strong>
+                <span>лайков</span>
+              </div>
+              <div class="stat-pill glass-soft">
+                <strong id="stat-quality">HQ</strong>
+                <span>качество</span>
+              </div>
+            </div>
+          </div>
+          <div class="hero-mascot" id="mascot-wrap">
+            <div class="mascot-bubble hidden" id="hero-bubble" role="status"></div>
+            <div class="mascot-glow"></div>
+            <div class="mascot-stage" id="mascot">
+              <img src="mascot.jpg" alt="Тёмноволосая аниме-девушка — талисман Mol4ikMusic" id="mascot-img" draggable="false">
+              <span class="eyelid eyelid-left" aria-hidden="true"></span>
+              <span class="eyelid eyelid-right" aria-hidden="true"></span>
+            </div>
+            <span class="float-note note-1">♪</span>
+            <span class="float-note note-2">♫</span>
+            <span class="float-note note-3">♥</span>
+          </div>
+        </div>
+
+        <div class="moods" id="moods" aria-label="Настроение">
+          <button class="mood-chip active" data-theme="ink" type="button">🖤 Инк</button>
+          <button class="mood-chip" data-theme="sakura" type="button">🌸 Сакура</button>
+          <button class="mood-chip" data-theme="neon" type="button">💙 Неон</button>
+          <button class="mood-chip" data-theme="sunset" type="button">🌇 Закат</button>
+          <button class="mood-chip" data-theme="night" type="button">🌙 Ночь</button>
+        </div>
+
+        <section class="panel glass">
+          <div class="panel-head">
+            <h3>Волна любимого</h3>
+            <span class="panel-sub" id="home-count"></span>
+          </div>
+          <div id="home-tracks" class="track-list"></div>
+        </section>
+
+        <section class="panel glass">
+          <div class="panel-head">
+            <h3>Недавние</h3>
+            <span class="panel-sub" id="recent-count"></span>
+          </div>
+          <div id="recent-tracks" class="recent-row"></div>
+        </section>
+      </section>
+
+      <!-- SEARCH -->
+      <section id="view-search" class="view">
+        <div class="search-box glass">
+          <svg class="icon"><use href="#i-search"></use></svg>
+          <input id="search-input" type="search" placeholder="Трек, артист или альбом…" autocomplete="off" enterkeyhint="search">
+        </div>
+        <section class="panel glass">
+          <div class="panel-head">
+            <h3>Результаты</h3>
+            <span class="panel-sub" id="search-count"></span>
+          </div>
+          <div id="search-results" class="track-list"></div>
+        </section>
+      </section>
+
+      <!-- LIBRARY -->
+      <section id="view-library" class="view">
+        <section class="panel glass">
+          <div class="panel-head">
+            <h3>Мне нравится</h3>
+            <span class="panel-sub" id="library-count">0 треков</span>
+          </div>
+          <div id="library-list" class="track-list"></div>
+        </section>
+        <section class="panel glass">
+          <div class="panel-head">
+            <h3>Качество звука</h3>
+          </div>
+          <div class="quality-row" id="quality-row">
+            <button class="quality-chip" data-quality="nq" type="button">NQ · MP3</button>
+            <button class="quality-chip active" data-quality="hq" type="button">HQ · MP3</button>
+            <button class="quality-chip" data-quality="lossless" type="button">Lossless · FLAC</button>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <!-- MINI PLAYER -->
+    <div id="mini-player" class="mini-player glass hidden" role="region" aria-label="Мини-плеер">
+      <button id="mini-open" class="mini-main" type="button">
+        <img id="mini-cover" class="mini-cover" alt="" src="cover-placeholder.svg">
+        <span class="mini-meta">
+          <strong id="mini-title">Ничего не играет</strong>
+          <span id="mini-artist">Нажми на трек</span>
+        </span>
+      </button>
+      <button id="mini-toggle" class="round-btn" type="button" aria-label="Играть">
+        <svg class="icon"><use href="#i-play"></use></svg>
+      </button>
+      <button id="mini-next" class="round-btn" type="button" aria-label="Следующий">
+        <svg class="icon"><use href="#i-next"></use></svg>
+      </button>
+      <div class="mini-progress"><span id="mini-progress"></span></div>
+    </div>
+
+    <nav class="bottom-nav glass" aria-label="Навигация">
+      <button class="nav-btn active" data-view="home" type="button">
+        <svg class="icon"><use href="#i-home"></use></svg>
+        <span>Дом</span>
+      </button>
+      <button class="nav-btn" data-view="search" type="button">
+        <svg class="icon"><use href="#i-search"></use></svg>
+        <span>Поиск</span>
+      </button>
+      <button class="nav-btn" data-view="library" type="button">
+        <svg class="icon"><use href="#i-library"></use></svg>
+        <span>Моё</span>
+      </button>
+      <button class="nav-btn" id="nav-player" type="button">
+        <svg class="icon"><use href="#i-note"></use></svg>
+        <span>Плеер</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- FULL PLAYER -->
+  <div id="player-overlay" class="player-overlay hidden" role="dialog" aria-modal="true" aria-label="Плеер">
+    <div class="player-glow" aria-hidden="true"></div>
+    <div class="player-sheet">
+      <div class="player-top">
+        <button id="player-close" class="round-btn" type="button" aria-label="Свернуть">
+          <svg class="icon"><use href="#i-chevron"></use></svg>
+        </button>
+        <span class="player-label">Сейчас играет</span>
+        <div class="player-top-actions">
+          <button id="player-download" class="round-btn" type="button" aria-label="Скачать">
+            <svg class="icon"><use href="#i-download"></use></svg>
+          </button>
+          <button id="player-like" class="round-btn" type="button" aria-label="Нравится">
+            <svg class="icon"><use href="#i-heart"></use></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="player-art-wrap">
+        <div class="player-art-glow"></div>
+        <img id="player-cover" class="player-art" alt="" src="cover-placeholder.svg">
+        <div class="visualizer" id="visualizer" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span>
+        </div>
+      </div>
+
+      <div class="player-meta">
+        <h2 id="player-title">Ничего не играет</h2>
+        <p id="player-artist">Выбери трек</p>
+      </div>
+
+      <div class="seek-row">
+        <span id="time-current">0:00</span>
+        <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Позиция">
+        <span id="time-total">0:00</span>
+      </div>
+
+      <div class="player-controls">
+        <button id="player-prev" class="round-btn big" type="button" aria-label="Назад">
+          <svg class="icon"><use href="#i-prev"></use></svg>
+        </button>
+        <button id="player-toggle" class="round-btn hero-btn" type="button" aria-label="Играть">
+          <svg class="icon"><use href="#i-play"></use></svg>
+        </button>
+        <button id="player-next" class="round-btn big" type="button" aria-label="Вперёд">
+          <svg class="icon"><use href="#i-next"></use></svg>
+        </button>
+      </div>
+
+      <div class="player-queue glass-soft">
+        <div class="panel-head">
+          <h3>Очередь</h3>
+          <span class="panel-sub" id="queue-count"></span>
+        </div>
+        <div id="queue-list" class="queue-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTH MODAL -->
+  <div id="auth-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Вход">
+    <div class="auth-card glass">
+      <button id="auth-close" class="round-btn auth-close" type="button" aria-label="Закрыть">
+        <svg class="icon"><use href="#i-close"></use></svg>
+      </button>
+      <div class="auth-mascot">
+        <img src="mascot-avatar.jpg" alt="" aria-hidden="true">
+      </div>
+      <h2>Вход в <span>Mol4ikMusic</span></h2>
+      <p class="auth-sub">Аккаунт Яндекс Музыки нужен для «Мне нравится» и воспроизведения. Токен остаётся на этом устройстве.</p>
+
+      <button id="btn-device-login" class="btn btn-primary btn-block" type="button">Получить код</button>
+
+      <div id="device-box" class="device-box hidden">
+        <p class="device-hint">Откройте страницу и введите код:</p>
+        <button id="device-code" class="device-code" type="button" title="Скопировать">---- ----</button>
+        <a id="device-link" class="device-link" href="https://ya.ru/device" target="_blank" rel="noopener">
+          <svg class="icon"><use href="#i-link"></use></svg>
+          <span>ya.ru/device</span>
+        </a>
+      </div>
+
+      <p id="auth-status" class="auth-status" role="status"></p>
+
+      <details class="token-details">
+        <summary>У меня уже есть токен</summary>
+        <div class="token-row">
+          <input id="token-input" type="password" placeholder="OAuth-токен" autocomplete="off" spellcheck="false">
+          <button id="btn-token-save" class="btn btn-ghost" type="button">Войти</button>
+        </div>
+      </details>
+
+      <button id="btn-logout" class="btn btn-danger btn-block hidden" type="button">Выйти из аккаунта</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast glass-soft hidden" role="status"></div>
+
+  <audio id="audio" preload="metadata"></audio>
+
+  <script src="mascot.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

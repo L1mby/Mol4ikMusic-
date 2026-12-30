@@ -1,0 +1,23 @@
+[package]
+name = "mol4ik-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Rust core for Mol4ikMusic: Yandex Music auth, API, streaming and offline downloads"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+futures-util.workspace = true
+hmac.workspace = true
+sha2.workspace = true
+md5.workspace = true
+base64.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+

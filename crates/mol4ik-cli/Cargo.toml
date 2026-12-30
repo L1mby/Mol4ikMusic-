@@ -1,0 +1,16 @@
+[package]
+name = "mol4ik-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Command line client for Mol4ikMusic"
+
+[[bin]]
+name = "mol4ik"
+path = "src/main.rs"
+
+[dependencies]
+mol4ik-core = { path = "../mol4ik-core" }
+tokio.workspace = true
+serde_json.workspace = true
+
