@@ -52,10 +52,6 @@ function buildMascot(gltf) {
     }
   });
 
-  const box = new THREE.Box3().setFromObject(rig);
-  const size = box.getSize(new THREE.Vector3());
-  const center = box.getCenter(new THREE.Vector3());
-
   const mixer = new THREE.AnimationMixer(rig);
   const actions = new Map();
   for (const clip of gltf.animations) {
@@ -70,6 +66,13 @@ function buildMascot(gltf) {
     idle.weight = 1;
   }
   if (lively && lively !== idle) lively.play();
+  // Measure the figure in the idle pose, not the T-pose bind frame: the bind
+  // bounds stick out below the feet and would lift her in the frame.
+  mixer.update(0);
+
+  const box = new THREE.Box3().setFromObject(rig);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
 
   let playing = false;
   let energy = 0;
