@@ -43,6 +43,7 @@ android {
 }
 
 dependencies {
-    // The shell intentionally has no AndroidX dependencies: a single Activity
-    // and a WebView are enough for the current architecture.
+    // WebViewAssetLoader: the UI is served from https://appassets.androidplatform.net
+    // so ES modules, fetch() (the 3D mascot) and localStorage work on a real origin.
+    implementation("androidx.webkit:webkit:1.11.0")
 }
