@@ -20,6 +20,16 @@
     { id: "demo-6", title: "Горячий шоколад в 4 утра", artist: "mochi", cover: "covers/cover-2.svg", durationMs: 166000 },
   ];
   const DEMO_USER = { uid: "0", login: "mol4ik", name: "Мол4ик", has_plus: true };
+  const DEMO_WAVES = [
+    { id: "user:onyourwave", name: "Моя волна", group: "Личное", description: "Рекомендации по твоему вкусу" },
+    { id: "user:collection", name: "Мне нравится", group: "Личное", description: "Твои любимые треки" },
+    { id: "genre:pop", name: "Поп", group: "Жанры", description: "Мейнстрим и радиохиты" },
+    { id: "genre:rock", name: "Рок", group: "Жанры", description: "Гитары и драйв" },
+    { id: "genre:electronic", name: "Электроника", group: "Жанры", description: "Синтетика и биты" },
+    { id: "mood:calm", name: "Спокойное", group: "Настроение", description: "Для тихих вечеров" },
+    { id: "mood:energetic", name: "Энергичное", group: "Настроение", description: "Когда нужен заряд" },
+    { id: "activity:work", name: "Для работы", group: "Занятия", description: "Фокус без слов" },
+  ];
   const DEFAULT_COVER = "cover-placeholder.svg";
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -107,10 +117,22 @@
       }
       case "download":
         throw new Error("Демо-режим: загрузка недоступна");
+      case "waves":
+        return DEMO_WAVES;
+      case "wave_tracks": {
+        const offset = demoWaveOffset % DEMO_LIBRARY.length;
+        demoWaveOffset += 1;
+        const tracks = [...DEMO_LIBRARY.slice(offset), ...DEMO_LIBRARY.slice(0, offset)];
+        return { batch_id: `demo-batch-${demoWaveOffset}`, tracks };
+      }
+      case "wave_feedback":
+        return { ok: true };
       default:
         throw new Error(`Неизвестная операция: ${op}`);
     }
   }
+
+  let demoWaveOffset = 0;
 
   // ------------------------------------------------------------
   // State
@@ -128,6 +150,13 @@
     playing: false,
     quality: localStorage.getItem("mol4ik_quality") || "hq",
     theme: localStorage.getItem("mol4ik_theme") || "ink",
+    waves: [],
+    wavesLoaded: false,
+    waveId: localStorage.getItem("mol4ik_wave") || "user:onyourwave",
+    waveBatchId: "",
+    waveTracks: [],
+    waveMode: false,
+    waveLoading: false,
     searchTracks: [],
     authPoll: null,
     authDeadline: 0,
@@ -241,6 +270,10 @@
     });
     if (name === "library") renderLibrary();
     if (name === "search") setTimeout(() => $("search-input").focus(), 80);
+    if (name === "waves") {
+      renderWaves();
+      loadWaves();
+    }
     if (mascot) mascot.setView(name);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -429,7 +462,177 @@
   function renderAll() {
     renderHome();
     renderLibrary();
+    renderWaves();
     renderQueue();
+  }
+
+  // ------------------------------------------------------------
+  // Waves (rotor radio)
+  // ------------------------------------------------------------
+
+  function currentWave() {
+    return state.waves.find((wave) => wave.id === state.waveId) || null;
+  }
+
+  function renderWaves() {
+    const container = $("wave-groups");
+    container.replaceChildren();
+
+    const wave = currentWave();
+    $("wave-now-name").textContent = wave ? wave.name : "Моя волна";
+    $("wave-now-sub").textContent = wave && wave.description
+      ? wave.description
+      : "Бесконечный поток рекомендаций под тебя.";
+    $("wave-play").querySelector("span").textContent = state.waveMode && state.playing ? "Пауза" : "Включить";
+    $("wave-status").textContent = state.waveLoading ? "загружаю…" : "";
+
+    const groups = new Map();
+    for (const item of state.waves) {
+      const key = item.group || "Волны";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
+    }
+
+    if (!groups.size) {
+      if (!state.wavesLoaded && !state.waveLoading && state.user) {
+        emptyState(container, "Собираю волны", "Ещё секунду — спрошу у Яндекса.");
+        loadWaves();
+      } else {
+        emptyState(container, "Волны не загрузились", state.user
+          ? "Проверь соединение и открой экран ещё раз."
+          : "Войди в Яндекс Музыку, чтобы включить волну.");
+      }
+      renderWaveTracks();
+      return;
+    }
+
+    for (const [group, items] of groups) {
+      const title = document.createElement("span");
+      title.className = "wave-group-title";
+      title.textContent = group;
+      container.appendChild(title);
+
+      const row = document.createElement("div");
+      row.className = "wave-chips";
+      for (const item of items) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "wave-chip";
+        chip.dataset.waveId = item.id;
+        if (item.id === state.waveId) chip.classList.add("active");
+        chip.textContent = item.name;
+        chip.title = item.description || item.name;
+        chip.addEventListener("click", () => selectWave(item.id));
+        row.appendChild(chip);
+      }
+      container.appendChild(row);
+    }
+    renderWaveTracks();
+  }
+
+  function renderWaveTracks() {
+    const tracks = state.waveTracks;
+    $("wave-count").textContent = tracks.length
+      ? `${tracks.length} ${plural(tracks.length, "трек", "трека", "треков")}`
+      : "";
+    $("wave-more").disabled = state.waveLoading || !state.user;
+    $("wave-actions").classList.toggle("hidden", !tracks.length);
+    renderTrackList($("wave-tracks"), tracks, state.user
+      ? { title: "Волна ещё молчит", subtitle: "Нажми «Включить» — подберу треки." }
+      : { title: "Нужен вход", subtitle: "Волны работают с аккаунтом Яндекс Музыки." });
+  }
+
+  async function loadWaves(force = false) {
+    if (!state.user && !state.token) return;
+    if (state.waveLoading) return;
+    if (state.waves.length && !force) return;
+    state.waveLoading = true;
+    renderWaves();
+    try {
+      const waves = await call("waves", { token: state.token });
+      state.waves = Array.isArray(waves) ? waves.filter((wave) => wave && wave.id) : [];
+      if (!state.waves.some((wave) => wave.id === state.waveId) && state.waves.length) {
+        state.waveId = state.waves[0].id;
+        localStorage.setItem("mol4ik_wave", state.waveId);
+      }
+      state.wavesLoaded = true;
+    } catch (err) {
+      toast(`Волны не загрузились: ${err.message}`);
+    } finally {
+      state.waveLoading = false;
+      renderWaves();
+    }
+  }
+
+  function selectWave(id) {
+    if (state.waveId === id) return;
+    state.waveId = id;
+    state.waveTracks = [];
+    state.waveBatchId = "";
+    localStorage.setItem("mol4ik_wave", id);
+    renderWaves();
+    const wave = currentWave();
+    if (state.waveMode) {
+      // Switching stations while listening restarts the stream immediately.
+      startWave();
+    } else if (wave) {
+      toast(`Выбрана волна «${wave.name}»`);
+    }
+  }
+
+  async function loadWaveBatch() {
+    if (state.waveLoading) return [];
+    state.waveLoading = true;
+    renderWaveTracks();
+    try {
+      const batch = await call("wave_tracks", {
+        token: state.token,
+        station: state.waveId,
+      });
+      const tracks = (batch && Array.isArray(batch.tracks) ? batch.tracks : [])
+        .map(normalizeTrack)
+        .filter((track) => track && track.id);
+      state.waveBatchId = (batch && batch.batch_id) || "";
+      state.waveTracks = [...state.waveTracks, ...tracks];
+      return tracks;
+    } catch (err) {
+      toast(`Волна не отвечает: ${err.message}`);
+      return [];
+    } finally {
+      state.waveLoading = false;
+      renderWaveTracks();
+    }
+  }
+
+  async function startWave() {
+    if (!state.user && !state.token) {
+      openAuth();
+      return;
+    }
+    state.waveMode = true;
+    if (!state.waveTracks.length) {
+      const tracks = await loadWaveBatch();
+      if (!tracks.length) {
+        state.waveMode = false;
+        return;
+      }
+    }
+    await playFromList(state.waveTracks, 0, { wave: true });
+  }
+
+  async function waveFeedback(kind) {
+    if (!state.waveMode || !state.current) return;
+    try {
+      await call("wave_feedback", {
+        token: state.token,
+        station: state.waveId,
+        track_id: state.current.id,
+        batch_id: state.waveBatchId,
+        kind,
+      });
+    } catch (err) {
+      console.warn("wave feedback failed", err);
+    }
   }
 
   // ------------------------------------------------------------
@@ -442,7 +645,8 @@
     button.setAttribute("aria-label", playing ? "Пауза" : "Играть");
   }
 
-  async function playFromList(list, index) {
+  async function playFromList(list, index, options = {}) {
+    state.waveMode = !!options.wave;
     state.queue = list.map(normalizeTrack);
     await playIndex(index);
   }
@@ -505,6 +709,8 @@
     document.querySelectorAll(".track").forEach((row) => {
       row.classList.toggle("is-current", !!track && row.dataset.trackId === track.id);
     });
+    $("player-like").classList.remove("is-liked");
+    $("player-dislike").classList.remove("is-active");
     renderQueue();
     updatePlayButtons();
   }
@@ -514,6 +720,8 @@
     playIcon($("player-toggle"), state.playing);
     const visualizer = $("visualizer");
     visualizer.classList.toggle("is-playing", state.playing);
+    const wavePlay = $("wave-play");
+    if (wavePlay) wavePlay.querySelector("span").textContent = state.waveMode && state.playing ? "Пауза" : "Включить";
     renderHome();
     renderLibrary();
   }
@@ -533,6 +741,17 @@
 
   async function nextTrack() {
     if (!state.queue.length) return;
+    if (state.waveMode) {
+      await waveFeedback("skip");
+      if (state.index >= state.queue.length - 1) {
+        const added = await loadWaveBatch();
+        if (added.length) state.queue = state.waveTracks.map(normalizeTrack);
+      }
+      if (state.index + 1 < state.queue.length) {
+        await playIndex(state.index + 1);
+      }
+      return;
+    }
     await playIndex((state.index + 1) % state.queue.length);
   }
 
@@ -596,6 +815,7 @@
       mascot.setPlaying(true);
       mascot.react("play");
     }
+    startEnergyLoop();
     updatePlayButtons();
     updateNowPlaying();
   });
@@ -605,6 +825,7 @@
       mascot.setPlaying(false);
       mascot.react("pause");
     }
+    stopEnergyLoop();
     updatePlayButtons();
   });
   audio.addEventListener("timeupdate", updateProgressUI);
@@ -742,6 +963,9 @@
       state.library = (library.tracks || []).map(normalizeTrack);
       state.totalLiked = library.total_liked || state.library.length;
       renderAll();
+      // Waves are independent of the library call; fetch them once the account
+      // is known so the wave tab is ready by the time it is opened.
+      loadWaves(true);
     } catch (err) {
       state.user = null;
       state.library = [];
@@ -825,6 +1049,61 @@
   // ------------------------------------------------------------
   // Mascot & effects
   // ------------------------------------------------------------
+
+  // The 3D mascot sways to the actual audio, so the beat comes from an
+  // AnalyserNode instead of a timer.
+  const mascot3d = () => window.Mol4ikMascot3D || null;
+  let audioAnalyser = null;
+  let analyserBytes = null;
+  let energyTimer = null;
+
+  function startEnergyLoop() {
+    const view = mascot3d();
+    if (!view) return;
+    view.setPlaying(true);
+    if (energyTimer) return;
+    try {
+      if (!audioAnalyser) {
+        const Context = window.AudioContext || window.webkitAudioContext;
+        if (!Context) return;
+        const context = new Context();
+        const source = context.createMediaElementSource(audio);
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 128;
+        analyser.smoothingTimeConstant = 0.78;
+        source.connect(analyser);
+        analyser.connect(context.destination);
+        audioAnalyser = analyser;
+        analyserBytes = new Uint8Array(analyser.frequencyBinCount);
+      }
+      audioAnalyser.context.resume();
+    } catch (err) {
+      // Some WebViews refuse a media-element source; the mascot then sways at
+      // its default tempo, which is still fine.
+      console.warn("Analyser unavailable:", err);
+      audioAnalyser = null;
+      return;
+    }
+    energyTimer = setInterval(() => {
+      const current = mascot3d();
+      if (!current || !audioAnalyser || !analyserBytes) return;
+      audioAnalyser.getByteFrequencyData(analyserBytes);
+      let sum = 0;
+      for (let i = 0; i < analyserBytes.length; i++) sum += analyserBytes[i];
+      const average = sum / analyserBytes.length / 255;
+      current.setEnergy(Math.min(1, average * 2.6));
+    }, 120);
+  }
+
+  function stopEnergyLoop() {
+    if (energyTimer) clearInterval(energyTimer);
+    energyTimer = null;
+    const view = mascot3d();
+    if (view) {
+      view.setPlaying(false);
+      view.setEnergy(0);
+    }
+  }
 
   function initPetals() {
     const canvas = $("petals");
@@ -988,18 +1267,46 @@
     });
 
     $("player-like").addEventListener("click", () => {
-      $("player-like").classList.toggle("is-liked");
-      toast($("player-like").classList.contains("is-liked") ? "Добавлено в настроение ♥" : "Убрали из настроения");
+      const liked = $("player-like").classList.toggle("is-liked");
+      $("player-dislike").classList.remove("is-active");
+      if (state.waveMode) waveFeedback(liked ? "like" : "skip");
+      toast(liked ? "Волна запомнит: нравится ♥" : "Убрали из настроения");
+    });
+
+    $("player-dislike").addEventListener("click", () => {
+      const disliked = $("player-dislike").classList.toggle("is-active");
+      $("player-like").classList.remove("is-liked");
+      if (state.waveMode) waveFeedback(disliked ? "dislike" : "like");
+      toast(disliked ? "Волна запомнит: не в настроение" : "Отменили дизлайк");
+      if (disliked) nextTrack();
     });
 
     $("player-download").addEventListener("click", downloadCurrent);
 
     $("btn-wave").addEventListener("click", async () => {
-      if (!state.user) { openAuth(); return; }
-      if (!state.library.length) { toast("Нет любимых треков для волны"); return; }
-      const index = Math.floor(Math.random() * state.library.length);
-      toast(`Волна: ${state.library[index].title}`);
-      await playFromList(state.library, index);
+      if (!state.user && !state.token) { openAuth(); return; }
+      switchView("waves");
+      await startWave();
+    });
+
+    $("wave-play").addEventListener("click", async () => {
+      if (state.waveMode && state.playing) {
+        audio.pause();
+        return;
+      }
+      if (state.waveMode && state.current) {
+        await togglePlay();
+        return;
+      }
+      await startWave();
+    });
+
+    $("wave-more").addEventListener("click", async () => {
+      const added = await loadWaveBatch();
+      if (added.length) {
+        if (state.waveMode) state.queue = state.waveTracks.map(normalizeTrack);
+        toast(`Добавил ${trackCount(added.length)}`);
+      }
     });
 
     $("btn-shuffle").addEventListener("click", async () => {

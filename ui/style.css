@@ -15,10 +15,11 @@
   --accent-2: #b78cff;
   --accent-3: #7df5ff;
   --danger: #ff5c7a;
-  --glass: rgba(255, 255, 255, 0.065);
-  --glass-strong: rgba(255, 255, 255, 0.11);
-  --glass-border: rgba(255, 255, 255, 0.16);
-  --glass-shadow: 0 18px 50px rgba(0, 0, 0, 0.42);
+  --glass: rgba(255, 255, 255, 0.06);
+  --glass-strong: rgba(255, 255, 255, 0.115);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-hi: rgba(255, 255, 255, 0.26);
+  --glass-shadow: 0 22px 48px rgba(4, 2, 12, 0.5), 0 2px 8px rgba(4, 2, 12, 0.35);
   --radius: 26px;
   --nav-h: 78px;
   --mini-h: 66px;
@@ -165,21 +166,28 @@ body::after {
 /* ------------------------------ glass ------------------------------ */
 
 .glass {
-  background: linear-gradient(150deg, var(--glass-strong), var(--glass) 45%, rgba(255, 255, 255, 0.03));
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  background:
+    radial-gradient(120% 90% at 8% -10%, rgba(255, 255, 255, 0.16), transparent 58%),
+    radial-gradient(90% 70% at 100% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 62%),
+    linear-gradient(158deg, var(--glass-strong), var(--glass) 46%, rgba(255, 255, 255, 0.022));
+  backdrop-filter: blur(26px) saturate(155%);
+  -webkit-backdrop-filter: blur(26px) saturate(155%);
   border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 var(--glass-hi),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22);
   border-radius: var(--radius);
 }
 
 .glass-soft {
-  background: rgba(255, 255, 255, 0.055);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  border-radius: 18px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.035));
+  backdrop-filter: blur(16px) saturate(145%);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 24px rgba(0, 0, 0, 0.28);
+  border-radius: 20px;
 }
 
 .hidden {
@@ -417,11 +425,13 @@ body::after {
   justify-content: center;
   gap: 8px;
   border: 1px solid transparent;
-  border-radius: 16px;
+  border-radius: 15px;
+  min-height: 42px;
   padding: 11px 16px;
   font: inherit;
   font-size: 0.83rem;
   font-weight: 700;
+  letter-spacing: 0.005em;
   cursor: pointer;
   color: var(--ink);
   transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
@@ -433,8 +443,8 @@ body::after {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent-2) 80%, #fff 10%));
-  color: #1c0a2e;
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent-2) 70%, #fff 14%));
+  color: #150a24;
   box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
@@ -841,7 +851,7 @@ body[data-theme="ink"] {
 
 .panel {
   margin-top: 16px;
-  padding: 16px;
+  padding: 18px;
 }
 
 .panel-head {
@@ -854,13 +864,15 @@ body[data-theme="ink"] {
 
 .panel-head h3 {
   margin: 0;
-  font-size: 0.98rem;
-  letter-spacing: 0.01em;
+  font-size: 0.97rem;
+  font-weight: 700;
+  letter-spacing: -0.005em;
 }
 
 .panel-sub {
-  font-size: 0.7rem;
-  color: var(--muted);
+  font-size: 0.69rem;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--muted) 88%, transparent);
 }
 
 .track-list {
@@ -875,9 +887,9 @@ body[data-theme="ink"] {
   grid-template-columns: 46px minmax(0, 1fr) auto;
   align-items: center;
   gap: 11px;
-  padding: 7px 9px;
+  padding: 8px 10px;
   border: 1px solid transparent;
-  border-radius: 16px;
+  border-radius: 18px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -1137,12 +1149,14 @@ body[data-theme="ink"] {
   display: flex;
   justify-content: space-around;
   align-items: center;
-  padding: 8px 6px;
+  padding: 7px 6px;
+  gap: 2px;
   border-radius: 26px;
 }
 
 .nav-btn {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1348,6 +1362,9 @@ body[data-theme="ink"] {
 .player-sheet {
   position: relative;
   z-index: 1;
+  background: linear-gradient(180deg, rgba(18, 10, 30, 0.62), rgba(8, 4, 16, 0.86));
+  backdrop-filter: blur(30px) saturate(150%);
+  -webkit-backdrop-filter: blur(30px) saturate(150%);
   width: 100%;
   max-width: 520px;
   height: 100%;
@@ -1868,4 +1885,139 @@ summary:focus-visible {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+/* ------------------------------ waves ------------------------------ */
+
+.wave-hero {
+  overflow: hidden;
+}
+
+.wave-now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  margin-bottom: 12px;
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%),
+    rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.wave-now-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.wave-now-text strong {
+  font-size: 1.02rem;
+}
+
+.wave-now-text span {
+  font-size: 0.74rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.wave-now .btn {
+  flex: 0 0 auto;
+  padding: 9px 14px;
+}
+
+.wave-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wave-group-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.wave-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.wave-chip {
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.wave-chip:active {
+  transform: scale(0.96);
+}
+
+.wave-chip.active {
+  border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: #fff;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.wave-actions {
+  display: flex;
+  justify-content: center;
+  padding-top: 12px;
+}
+
+.wave-actions .btn {
+  padding: 9px 18px;
+}
+
+.wave-actions .btn:disabled {
+  opacity: 0.5;
+}
+
+/* ------------------------------ 3D mascot ------------------------------ */
+
+.mascot-stage.is-3d {
+  border-radius: 26px 26px 22px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background:
+    radial-gradient(120% 80% at 50% 100%, rgba(255, 122, 217, 0.22), transparent 62%),
+    radial-gradient(90% 70% at 30% 0%, rgba(125, 245, 255, 0.14), transparent 60%),
+    linear-gradient(180deg, rgba(28, 20, 44, 0.9), rgba(10, 6, 18, 0.95));
+  box-shadow:
+    0 20px 40px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+  animation: mascot-float 7s ease-in-out infinite;
+}
+
+/* The 3D character carries its own motion, so the CSS dance would fight it. */
+.hero-mascot.is-dancing .mascot-stage.is-3d,
+.hero-mascot.is-sleepy .mascot-stage.is-3d {
+  animation: mascot-float 7s ease-in-out infinite;
+}
+
+.mascot-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: manipulation;
+}
+
+/* The poster stays in the DOM as a fallback and is hidden while WebGL runs. */
+.mascot-stage.is-3d img,
+.mascot-stage.is-3d .eyelid {
+  display: none;
 }

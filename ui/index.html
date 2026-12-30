@@ -25,6 +25,8 @@
     <symbol id="i-search" viewBox="0 0 24 24"><path d="M10 3a7 7 0 105.2 11.7l4.1 4.1 1.4-1.4-4.1-4.1A7 7 0 0010 3zm0 2a5 5 0 110 10 5 5 0 010-10z"/></symbol>
     <symbol id="i-library" viewBox="0 0 24 24"><path d="M6 4h3v16H6zM11 4h3v16h-3zM16 4h3v16h-3z"/></symbol>
     <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12a3 3 0 11-2-2.8V8.2L11 9.4V18a3 3 0 11-2-2.8z"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 12c2.2 0 2.2-6 4.4-6s2.2 12 4.4 12 2.2-12 4.4-12S17.4 12 19.6 12H22" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-dislike" viewBox="0 0 24 24"><path d="M7 3h9.2a2 2 0 011.9 1.4l2 5.8A2.2 2.2 0 0118 13h-4.2l.8 4.1A3 3 0 0111.7 21L7 13z" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linejoin="round"/><path d="M7 3H4v10h3" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linejoin="round"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.6 0l3-3a4 4 0 10-5.6-5.6l-1 1" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M14 10a4 4 0 00-5.6 0l-3 3a4 4 0 105.6 5.6l1-1" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
@@ -80,7 +82,7 @@
             <div class="mascot-bubble hidden" id="hero-bubble" role="status"></div>
             <div class="mascot-glow"></div>
             <div class="mascot-stage" id="mascot">
-              <img src="mascot.jpg" alt="Тёмноволосая аниме-девушка — талисман Mol4ikMusic" id="mascot-img" draggable="false">
+              <img src="mascot.jpg" alt="Аниме-девушка с оранжевыми волосами — талисман Mol4ikMusic" id="mascot-img" draggable="false">
               <span class="eyelid eyelid-left" aria-hidden="true"></span>
               <span class="eyelid eyelid-right" aria-hidden="true"></span>
             </div>
@@ -150,6 +152,38 @@
           </div>
         </section>
       </section>
+
+      <!-- WAVES -->
+      <section id="view-waves" class="view">
+        <section class="panel glass wave-hero">
+          <div class="panel-head">
+            <h3>Волны</h3>
+            <span class="panel-sub" id="wave-status"></span>
+          </div>
+          <div class="wave-now" id="wave-now">
+            <div class="wave-now-text">
+              <strong id="wave-now-name">Моя волна</strong>
+              <span id="wave-now-sub">Бесконечный поток рекомендаций под тебя.</span>
+            </div>
+            <button id="wave-play" class="btn btn-primary" type="button">
+              <svg class="icon"><use href="#i-play"></use></svg>
+              <span>Включить</span>
+            </button>
+          </div>
+          <div id="wave-groups" class="wave-groups" aria-label="Список волн"></div>
+        </section>
+
+        <section class="panel glass">
+          <div class="panel-head">
+            <h3>Дальше в волне</h3>
+            <span class="panel-sub" id="wave-count"></span>
+          </div>
+          <div id="wave-tracks" class="track-list"></div>
+          <div class="wave-actions" id="wave-actions">
+            <button id="wave-more" class="btn btn-ghost" type="button">Ещё треки</button>
+          </div>
+        </section>
+      </section>
     </main>
 
     <!-- MINI PLAYER -->
@@ -179,6 +213,10 @@
         <svg class="icon"><use href="#i-search"></use></svg>
         <span>Поиск</span>
       </button>
+      <button class="nav-btn" data-view="waves" type="button">
+        <svg class="icon"><use href="#i-wave"></use></svg>
+        <span>Волна</span>
+      </button>
       <button class="nav-btn" data-view="library" type="button">
         <svg class="icon"><use href="#i-library"></use></svg>
         <span>Моё</span>
@@ -202,6 +240,9 @@
         <div class="player-top-actions">
           <button id="player-download" class="round-btn" type="button" aria-label="Скачать">
             <svg class="icon"><use href="#i-download"></use></svg>
+          </button>
+          <button id="player-dislike" class="round-btn" type="button" aria-label="Не в настроение">
+            <svg class="icon"><use href="#i-dislike"></use></svg>
           </button>
           <button id="player-like" class="round-btn" type="button" aria-label="Нравится">
             <svg class="icon"><use href="#i-heart"></use></svg>
@@ -294,6 +335,7 @@
   <audio id="audio" preload="metadata"></audio>
 
   <script src="mascot.js"></script>
+  <script type="module" src="mascot3d.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
