@@ -7,7 +7,6 @@
 
 import * as THREE from "./vendor/three.module.min.js";
 import { createMascot } from "./mascot-model.js";
-import { loadMascot } from "./mascot-glb.js";
 
 (() => {
   "use strict";
@@ -44,31 +43,22 @@ import { loadMascot } from "./mascot-glb.js";
   const canvas = renderer.domElement;
   canvas.className = "mascot-canvas";
   canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", "Мол4ик — трёхмерный талисман Mol4ikMusic");
+  canvas.setAttribute("aria-label", "Мол4ик — трёхмерный талисман с наушниками");
 
-  // The photo and the eyelids stay in the DOM: if WebGL dies later we simply
-  // drop `is-3d` and the original poster is back without a reload.
+  const photo = stage.querySelector("#mascot-img");
+  if (photo) photo.remove();
+  stage.querySelectorAll(".eyelid").forEach((lid) => lid.remove());
   stage.appendChild(canvas);
   stage.classList.add("is-3d");
-
-  let lostTimer = 0;
-  canvas.addEventListener("webglcontextlost", (event) => {
-    event.preventDefault();
-    clearTimeout(lostTimer);
-    lostTimer = setTimeout(() => {
-      canvas.remove();
-      stage.classList.remove("is-3d");
-    }, 1500);
-  });
-  canvas.addEventListener("webglcontextrestored", () => clearTimeout(lostTimer));
 
   // ------------------------------------------------------------
   // Scene
   // ------------------------------------------------------------
 
   const scene = new THREE.Scene();
-  const FOV = 36;
-  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 60);
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 60);
+  camera.position.set(0, 1.28, 5.1);
+  camera.lookAt(0, 1.02, 0);
 
   const key = new THREE.DirectionalLight(0xfff1f7, 2.1);
   key.position.set(-2.2, 4.0, 3.2);
@@ -84,43 +74,8 @@ import { loadMascot } from "./mascot-glb.js";
 
   scene.add(new THREE.HemisphereLight(0xbfd5ff, 0x2a1b33, 0.9));
 
-  // The primitive figure is the instant fallback: it shows up while the glTF
-  // is loading and stays if the model fails (old WebView, missing file).
-  let mascot = createMascot(THREE);
+  const mascot = createMascot(THREE);
   scene.add(mascot.character);
-
-  let fitDistance = 5.1;
-
-  function fitCamera(to) {
-    const size = to.size || new THREE.Vector3(0.9, 2.0, 0.9);
-    const center = to.center || new THREE.Vector3(0, 1.02, 0);
-    // Keep the whole figure readable and sit her a little low in the slot:
-    // the camera aims slightly above her centre, which pushes her down.
-    fitDistance = (size.y * 0.5 * 1.14) / Math.tan((FOV * Math.PI) / 360);
-    const targetY = center.y + size.y * 0.03;
-    camera.position.set(center.x, targetY, center.z + fitDistance);
-    camera.lookAt(center.x, targetY, center.z);
-  }
-
-  fitCamera(mascot);
-
-  function swapTo(next) {
-    scene.remove(mascot.character);
-    mascot = next;
-    scene.add(mascot.character);
-    fitCamera(mascot);
-    resize();
-    if (reduceMotion) renderer.render(scene, camera);
-  }
-
-  loadMascot(new URL("./models/nyaruko.glb", import.meta.url).href)
-    .then((next) => {
-      next.setPlaying(Boolean(window.Mol4ikMascot3D && window.Mol4ikMascot3D.playing));
-      swapTo(next);
-    })
-    .catch((err) => {
-      console.warn("Mascot model unavailable, using the built-in figure:", err);
-    });
 
   // Soft shadow on the floor.
   const shadow = new THREE.Mesh(
@@ -141,9 +96,8 @@ import { loadMascot } from "./mascot-glb.js";
     const height = Math.max(1, Math.round(rect.height));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    // Narrow stages get a slightly wider shot so the hair never clips.
-    const spread = camera.aspect < 0.72 ? 1.08 : 1;
-    camera.position.z = (mascot.center ? mascot.center.z : 0) + fitDistance * spread;
+    // Narrow stages get a slightly wider shot so the twin tails never clip.
+    camera.position.z = camera.aspect < 0.72 ? 5.6 : 5.1;
     camera.updateProjectionMatrix();
   }
 
@@ -203,18 +157,7 @@ import { loadMascot } from "./mascot-glb.js";
   // ------------------------------------------------------------
 
   if (debugBuffer) {
-    window.__mascot = {
-      scene,
-      camera,
-      renderer,
-      THREE,
-      get character() {
-        return mascot.character;
-      },
-      get model() {
-        return mascot.clips ? "glb" : "primitive";
-      },
-    };
+    window.__mascot = { scene, camera, renderer, character: mascot.character, THREE };
   }
 
   window.Mol4ikMascot3D = {
@@ -225,9 +168,6 @@ import { loadMascot } from "./mascot-glb.js";
     },
     get ready() {
       return true;
-    },
-    get model() {
-      return mascot.clips ? "glb" : "primitive";
     },
     elapsed: () => elapsed,
   };

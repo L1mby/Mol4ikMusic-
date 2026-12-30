@@ -2016,8 +2016,4 @@ summary:focus-visible {
   touch-action: manipulation;
 }
 
-/* The poster stays in the DOM as a fallback and is hidden while WebGL runs. */
-.mascot-stage.is-3d img,
-.mascot-stage.is-3d .eyelid {
-  display: none;
-}
+
